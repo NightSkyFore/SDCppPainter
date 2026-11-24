@@ -1,0 +1,21 @@
+#pragma once
+
+#include <QString>
+#include <QStringList>
+
+class AppConfig {
+public:
+    // Config directory & file paths
+    static QString getConfigDirPath();
+    static QString getConfigFilePath();
+
+    // Ensures directory exists and empty config.json exists if missing
+    static void ensureConfigExists();
+
+    // Read / Write checkpoint_path
+    static QString getCheckpointPath();
+    static bool setCheckpointPath(const QString& path);
+
+    // Scan directory for checkpoint files (*.safetensors, *.gguf, *.ckpt, *.bin)
+    static QStringList getCheckpointsInDirectory(const QString& dirPath);
+};

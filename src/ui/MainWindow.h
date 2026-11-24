@@ -7,6 +7,7 @@
 #include "ExtraTab.h"
 #include <QMainWindow>
 #include <QTabWidget>
+#include <QStackedWidget>
 #include <QLineEdit>
 #include <QPushButton>
 #include <QComboBox>
@@ -35,9 +36,14 @@ private slots:
 private:
     void setupUi();
     void setupConnections();
+    void initConfigAndModelSelector();
+    void updateModelSelector(const QString& checkpointDir, const QString& selectModel = QString());
+    QString getSelectedModelPath() const;
 
     // Top Header
+    QStackedWidget* modelSelectorStack_ = nullptr;
     QLineEdit* modelPathEdit_ = nullptr;
+    QComboBox* modelCombo_ = nullptr;
     QPushButton* browseModelBtn_ = nullptr;
     QLineEdit* vaePathEdit_ = nullptr;
     QPushButton* browseVaeBtn_ = nullptr;

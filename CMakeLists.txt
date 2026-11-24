@@ -36,6 +36,7 @@ endif()
 
 set(SOURCES
     src/main.cpp
+    src/backend/AppConfig.cpp
     src/backend/SDBackend.cpp
     src/backend/SDWorkerThread.cpp
     src/backend/PNGInfoReader.cpp
@@ -50,6 +51,7 @@ set(SOURCES
 )
 
 set(HEADERS
+    src/backend/AppConfig.h
     src/backend/SDTypes.h
     src/backend/SDBackend.h
     src/backend/SDWorkerThread.h

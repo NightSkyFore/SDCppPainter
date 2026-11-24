@@ -1,4 +1,5 @@
 #include "MainWindow.h"
+#include "backend/AppConfig.h"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QFormLayout>
@@ -6,11 +7,14 @@
 #include <QStatusBar>
 #include <QMessageBox>
 #include <QGroupBox>
+#include <QDir>
+#include <QFileInfo>
 
 MainWindow::MainWindow(QWidget* parent)
     : QMainWindow(parent) {
     setupUi();
     setupConnections();
+    initConfigAndModelSelector();
     resize(1280, 850);
 }
 
@@ -30,12 +34,20 @@ void MainWindow::setupUi() {
     headerLayout->setContentsMargins(8, 6, 8, 6);
     headerLayout->setSpacing(8);
 
-    // Model path
+    // Model selector: QStackedWidget switching between QLineEdit and QComboBox
     headerLayout->addWidget(new QLabel("Checkpoint:"));
+    modelSelectorStack_ = new QStackedWidget();
+
     modelPathEdit_ = new QLineEdit();
     modelPathEdit_->setPlaceholderText("SD 1.5 model (.safetensors, .gguf, .ckpt)");
+    modelSelectorStack_->addWidget(modelPathEdit_); // Index 0
+
+    modelCombo_ = new QComboBox();
+    modelCombo_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    modelSelectorStack_->addWidget(modelCombo_);    // Index 1
+
     browseModelBtn_ = new QPushButton("Browse...");
-    headerLayout->addWidget(modelPathEdit_, 2);
+    headerLayout->addWidget(modelSelectorStack_, 2);
     headerLayout->addWidget(browseModelBtn_);
 
     // VAE path (optional)
@@ -109,6 +121,9 @@ void MainWindow::setupConnections() {
     connect(browseModelBtn_, &QPushButton::clicked, this, &MainWindow::onBrowseModel);
     connect(browseVaeBtn_, &QPushButton::clicked, this, &MainWindow::onBrowseVae);
     connect(loadModelBtn_, &QPushButton::clicked, this, &MainWindow::onLoadModelClicked);
+    connect(modelCombo_, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int) {
+        modelCombo_->setToolTip(modelCombo_->currentData().toString());
+    });
 
     // Worker Thread connections
     connect(&workerThread_, &SDWorkerThread::modelLoaded, this, &MainWindow::onModelLoaded);
@@ -148,11 +163,80 @@ void MainWindow::setupConnections() {
     connect(infoTab_, &InfoTab::sendToExtras, this, &MainWindow::handleSendToExtras);
 }
 
+void MainWindow::initConfigAndModelSelector() {
+    AppConfig::ensureConfigExists();
+    QString savedDir = AppConfig::getCheckpointPath();
+    if (!savedDir.isEmpty()) {
+        updateModelSelector(savedDir);
+    } else {
+        modelSelectorStack_->setCurrentIndex(0);
+    }
+}
+
+void MainWindow::updateModelSelector(const QString& checkpointDir, const QString& selectModel) {
+    if (checkpointDir.isEmpty()) {
+        modelSelectorStack_->setCurrentIndex(0);
+        return;
+    }
+
+    QStringList files = AppConfig::getCheckpointsInDirectory(checkpointDir);
+    if (files.isEmpty()) {
+        modelSelectorStack_->setCurrentIndex(0);
+        return;
+    }
+
+    modelCombo_->blockSignals(true);
+    modelCombo_->clear();
+    int selectIdx = -1;
+    for (int i = 0; i < files.size(); ++i) {
+        const QString& fileName = files[i];
+        QString fullPath = QDir(checkpointDir).filePath(fileName);
+        modelCombo_->addItem(fileName, fullPath);
+        if (!selectModel.isEmpty() && (selectModel == fullPath || selectModel == fileName)) {
+            selectIdx = i;
+        }
+    }
+    if (selectIdx >= 0) {
+        modelCombo_->setCurrentIndex(selectIdx);
+    }
+    modelCombo_->setToolTip(modelCombo_->currentData().toString());
+    modelCombo_->blockSignals(false);
+
+    modelSelectorStack_->setCurrentIndex(1);
+}
+
+QString MainWindow::getSelectedModelPath() const {
+    if (modelSelectorStack_->currentIndex() == 1) {
+        return modelCombo_->currentData().toString();
+    }
+    return modelPathEdit_->text().trimmed();
+}
+
 void MainWindow::onBrowseModel() {
-    QString file = QFileDialog::getOpenFileName(this, "Select Stable Diffusion 1.5 Model", "",
+    QString startDir = AppConfig::getCheckpointPath();
+    if (startDir.isEmpty()) {
+        startDir = QDir::homePath();
+    }
+
+    QString file = QFileDialog::getOpenFileName(this, "Select Stable Diffusion 1.5 Model", startDir,
         "Model Checkpoints (*.safetensors *.gguf *.ckpt *.bin);;All Files (*)");
     if (!file.isEmpty()) {
-        modelPathEdit_->setText(file);
+        if (modelSelectorStack_->currentIndex() == 1) {
+            QFileInfo fi(file);
+            QString dir = fi.absolutePath();
+            QString savedDir = AppConfig::getCheckpointPath();
+            if (dir == savedDir) {
+                int idx = modelCombo_->findData(file);
+                if (idx >= 0) {
+                    modelCombo_->setCurrentIndex(idx);
+                }
+            } else {
+                modelPathEdit_->setText(file);
+                modelSelectorStack_->setCurrentIndex(0);
+            }
+        } else {
+            modelPathEdit_->setText(file);
+        }
     }
 }
 
@@ -165,7 +249,7 @@ void MainWindow::onBrowseVae() {
 }
 
 void MainWindow::onLoadModelClicked() {
-    QString path = modelPathEdit_->text().trimmed();
+    QString path = getSelectedModelPath();
     if (path.isEmpty()) {
         QMessageBox::warning(this, "Load Model", "Please select a model checkpoint file.");
         return;
@@ -185,6 +269,20 @@ void MainWindow::onLoadModelClicked() {
 void MainWindow::onModelLoaded(bool success, const QString& error, const QString& versionName) {
     loadModelBtn_->setEnabled(true);
     if (success) {
+        QString currentModel = getSelectedModelPath();
+        if (!currentModel.isEmpty()) {
+            QFileInfo fi(currentModel);
+            QString parentDir = fi.absolutePath();
+            QString savedDir = AppConfig::getCheckpointPath();
+            if (savedDir.isEmpty()) {
+                AppConfig::setCheckpointPath(parentDir);
+                updateModelSelector(parentDir, currentModel);
+            } else if (modelSelectorStack_->currentIndex() == 0) {
+                AppConfig::setCheckpointPath(parentDir);
+                updateModelSelector(parentDir, currentModel);
+            }
+        }
+
         modelStatusLabel_->setText(QString("Loaded (%1)").arg(versionName.isEmpty() ? "SD 1.5" : versionName));
         modelStatusLabel_->setStyleSheet("color: #4caf50; font-weight: bold;");
         statusBar()->showMessage("Model successfully loaded.", 5000);
