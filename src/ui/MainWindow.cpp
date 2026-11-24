@@ -112,7 +112,9 @@ void MainWindow::setupConnections() {
 
     // Worker Thread connections
     connect(&workerThread_, &SDWorkerThread::modelLoaded, this, &MainWindow::onModelLoaded);
-    connect(&workerThread_, &SDWorkerThread::statusChanged, statusBar(), &QStatusBar::showMessage);
+    connect(&workerThread_, &SDWorkerThread::statusChanged, this, [this](const QString& msg) {
+        statusBar()->showMessage(msg);
+    });
 
     // txt2img connections
     connect(txt2ImgView_, &Txt2ImgView::generateRequested, &workerThread_, &SDWorkerThread::requestGenerate);
