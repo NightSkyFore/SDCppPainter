@@ -37,6 +37,7 @@ endif()
 set(SOURCES
     src/main.cpp
     src/backend/AppConfig.cpp
+    src/backend/LoraLoader.cpp
     src/backend/SDBackend.cpp
     src/backend/SDWorkerThread.cpp
     src/backend/PNGInfoReader.cpp
@@ -46,12 +47,14 @@ set(SOURCES
     src/ui/InfoTab.cpp
     src/ui/ExtraTab.cpp
     src/ui/LoraWidget.cpp
+    src/ui/LoraOverviewDialog.cpp
     src/ui/ControlNetWidget.cpp
     src/ui/ImageGalleryWidget.cpp
 )
 
 set(HEADERS
     src/backend/AppConfig.h
+    src/backend/LoraLoader.h
     src/backend/SDTypes.h
     src/backend/SDBackend.h
     src/backend/SDWorkerThread.h
@@ -62,6 +65,7 @@ set(HEADERS
     src/ui/InfoTab.h
     src/ui/ExtraTab.h
     src/ui/LoraWidget.h
+    src/ui/LoraOverviewDialog.h
     src/ui/ControlNetWidget.h
     src/ui/ImageGalleryWidget.h
 )

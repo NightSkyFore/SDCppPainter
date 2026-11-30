@@ -1,4 +1,6 @@
 #include "LoraWidget.h"
+#include "LoraOverviewDialog.h"
+#include "backend/AppConfig.h"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QHeaderView>
@@ -6,6 +8,8 @@
 #include <QLineEdit>
 #include <QDoubleSpinBox>
 #include <QCheckBox>
+#include <QDir>
+#include <QFileInfo>
 
 LoraWidget::LoraWidget(QWidget* parent)
     : QWidget(parent) {
@@ -28,13 +32,16 @@ LoraWidget::LoraWidget(QWidget* parent)
     auto* btnLayout = new QHBoxLayout();
     addBtn_ = new QPushButton("+ Add LoRA", this);
     removeBtn_ = new QPushButton("- Remove Selected", this);
+    overviewBtn_ = new QPushButton("Overview", this);
     btnLayout->addWidget(addBtn_);
     btnLayout->addWidget(removeBtn_);
+    btnLayout->addWidget(overviewBtn_);
     btnLayout->addStretch();
     mainLayout->addLayout(btnLayout);
 
     connect(addBtn_, &QPushButton::clicked, this, &LoraWidget::onAddClicked);
     connect(removeBtn_, &QPushButton::clicked, this, &LoraWidget::onRemoveClicked);
+    connect(overviewBtn_, &QPushButton::clicked, this, &LoraWidget::onOverviewClicked);
 }
 
 void LoraWidget::addLoraRow(const QString& path, float weight) {
@@ -80,14 +87,34 @@ void LoraWidget::onRemoveClicked() {
 }
 
 void LoraWidget::onBrowseClicked(int row) {
-    QString file = QFileDialog::getOpenFileName(this, "Select LoRA Model", "",
+    QString startDir = AppConfig::getLoraPath();
+    if (startDir.isEmpty()) {
+        startDir = QDir::homePath();
+    }
+
+    QString file = QFileDialog::getOpenFileName(this, "Select LoRA Model", startDir,
         "Model Files (*.safetensors *.gguf *.ckpt *.bin);;All Files (*)");
     if (!file.isEmpty()) {
         auto* edit = qobject_cast<QLineEdit*>(table_->cellWidget(row, 1));
         if (edit) {
             edit->setText(file);
         }
+
+        // When user first browses and selects a lora file, add path to config.json named 'lora_path'
+        if (AppConfig::getLoraPath().isEmpty()) {
+            QFileInfo fi(file);
+            AppConfig::setLoraPath(fi.absolutePath());
+        }
     }
+}
+
+void LoraWidget::onOverviewClicked() {
+    LoraOverviewDialog dlg(this);
+    connect(&dlg, &LoraOverviewDialog::loraSelected, this, [this](const LoraItem& item, const QString& fullPath) {
+        addLoraRow(fullPath, item.weight);
+    });
+    connect(&dlg, &LoraOverviewDialog::triggerWordsSelected, this, &LoraWidget::triggerWordsRequested);
+    dlg.exec();
 }
 
 std::vector<SDLoraConfig> LoraWidget::getLoras() const {

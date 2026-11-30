@@ -15,3 +15,9 @@ This Project aims to build an GUI application for AI Painting base on [leejet/st
 - Coding in C++
 - Avoid using Restful API in stable-diffusion.cpp, use builtin api instead.
 - Consider there may be a GPU device and use vulkan as default.
+
+## Git
+- Do not delete branches.
+- Do not reset or rewrite history.
+- Do not force push.
+- Show the intended changes before performing destructive Git operations.

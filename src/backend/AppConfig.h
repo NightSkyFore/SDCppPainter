@@ -16,6 +16,10 @@ public:
     static QString getCheckpointPath();
     static bool setCheckpointPath(const QString& path);
 
+    // Read / Write lora_path
+    static QString getLoraPath();
+    static bool setLoraPath(const QString& path);
+
     // Scan directory for checkpoint files (*.safetensors, *.gguf, *.ckpt, *.bin)
     static QStringList getCheckpointsInDirectory(const QString& dirPath);
 };

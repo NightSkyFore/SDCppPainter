@@ -223,6 +223,18 @@ void Img2ImgView::setupUi() {
     loraBoxLayout->addWidget(loraWidget_);
     leftLayout->addWidget(loraBox);
 
+    connect(loraWidget_, &LoraWidget::triggerWordsRequested, this, [this](const QStringList& words) {
+        if (words.isEmpty()) return;
+        QString current = promptEdit_->toPlainText().trimmed();
+        QString toAdd = words.join(", ");
+        if (current.isEmpty()) {
+            promptEdit_->setPlainText(toAdd);
+        } else {
+            if (!current.endsWith(',')) current += ",";
+            promptEdit_->setPlainText(current + " " + toAdd);
+        }
+    });
+
     // ControlNet Section
     auto* cnetBox = new QGroupBox("Integrated ControlNet", leftContainer);
     auto* cnetBoxLayout = new QVBoxLayout(cnetBox);
