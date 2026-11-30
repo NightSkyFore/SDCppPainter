@@ -19,7 +19,7 @@ public:
     void updateOverviewButtonState();
 
 signals:
-    void triggerWordsRequested(const QStringList& words);
+    void triggerWordsRequested(const QString& firstLine);
 
 protected:
     void showEvent(QShowEvent* event) override;

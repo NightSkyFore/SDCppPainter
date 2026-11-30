@@ -179,15 +179,14 @@ void Txt2ImgView::setupUi() {
     loraBoxLayout->addWidget(loraWidget_);
     leftLayout->addWidget(loraBox);
 
-    connect(loraWidget_, &LoraWidget::triggerWordsRequested, this, [this](const QStringList& words) {
-        if (words.isEmpty()) return;
+    connect(loraWidget_, &LoraWidget::triggerWordsRequested, this, [this](const QString& firstLine) {
+        if (firstLine.isEmpty()) return;
         QString current = promptEdit_->toPlainText().trimmed();
-        QString toAdd = words.join(", ");
         if (current.isEmpty()) {
-            promptEdit_->setPlainText(toAdd);
+            promptEdit_->setPlainText(firstLine);
         } else {
             if (!current.endsWith(',')) current += ",";
-            promptEdit_->setPlainText(current + " " + toAdd);
+            promptEdit_->setPlainText(current + " " + firstLine);
         }
     });
 

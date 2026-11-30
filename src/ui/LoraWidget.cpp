@@ -114,10 +114,15 @@ void LoraWidget::onBrowseClicked(int row) {
 
 void LoraWidget::onOverviewClicked() {
     LoraOverviewDialog dlg(this);
-    connect(&dlg, &LoraOverviewDialog::loraSelected, this, [this](const LoraItem& item, const QString& fullPath) {
+    connect(&dlg, &LoraOverviewDialog::quickAddRequested, this, [this](const LoraItem& item, const QString& fullPath) {
         addLoraRow(fullPath, item.weight);
+        if (!item.triggerWords.isEmpty()) {
+            QString firstLine = item.triggerWords[0].trimmed();
+            if (!firstLine.isEmpty()) {
+                emit triggerWordsRequested(firstLine);
+            }
+        }
     });
-    connect(&dlg, &LoraOverviewDialog::triggerWordsSelected, this, &LoraWidget::triggerWordsRequested);
     dlg.exec();
     updateOverviewButtonState();
 }

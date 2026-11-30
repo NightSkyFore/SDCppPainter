@@ -136,13 +136,7 @@ std::vector<LoraItem> LoraLoader::parseLoraTxt(const QString& filePath) {
 
         // Trigger words line
         if (currentItem != nullptr && !line.startsWith('#')) {
-            QStringList parts = line.split(',');
-            for (QString part : parts) {
-                part = part.trimmed();
-                if (!part.isEmpty() && !currentItem->triggerWords.contains(part)) {
-                    currentItem->triggerWords.append(part);
-                }
-            }
+            currentItem->triggerWords.append(line);
         }
     }
 
@@ -188,10 +182,13 @@ std::vector<LoraItem> LoraLoader::parseLoraJson(const QString& filePath) {
                 if (!tw.isEmpty()) item.triggerWords.append(tw);
             }
         } else if (obj.value("triggerWords").isString()) {
-            QStringList parts = obj.value("triggerWords").toString().split(',');
-            for (QString p : parts) {
-                p = p.trimmed();
-                if (!p.isEmpty()) item.triggerWords.append(p);
+            QString str = obj.value("triggerWords").toString().trimmed();
+            if (!str.isEmpty()) {
+                QStringList lines = str.split('\n');
+                for (QString l : lines) {
+                    l = l.trimmed();
+                    if (!l.isEmpty()) item.triggerWords.append(l);
+                }
             }
         }
         return item;

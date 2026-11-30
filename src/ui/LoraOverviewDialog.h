@@ -2,9 +2,8 @@
 
 #include "backend/LoraLoader.h"
 #include <QDialog>
-#include <QTableWidget>
+#include <QTreeWidget>
 #include <QLineEdit>
-#include <QComboBox>
 #include <QLabel>
 #include <QPushButton>
 #include <vector>
@@ -18,34 +17,33 @@ public:
     void refreshData();
 
 signals:
-    void loraSelected(const LoraItem& item, const QString& fullPath);
-    void triggerWordsSelected(const QStringList& words);
+    // Emitted when user quick-adds a LoRA (sets weight in LoraWidget and fills first line of triggerWords in prompts)
+    void quickAddRequested(const LoraItem& item, const QString& fullPath);
 
 private slots:
     void onSearchChanged(const QString& text);
-    void onCategoryChanged(int index);
-    void onRowDoubleClicked(int row, int column);
-    void onAddSelectedClicked(bool includeTriggerWords = false);
+    void onItemDoubleClicked(QTreeWidgetItem* item, int column);
     void onChangeDirClicked();
     void onReloadClicked();
+    void onExpandAllClicked();
+    void onCollapseAllClicked();
 
 private:
     void setupUi();
-    void populateTable();
-    bool itemMatchesFilter(const LoraItem& item, const QString& search, const QString& category) const;
+    void buildTree();
+    void filterTree(const QString& query);
 
     QLineEdit* searchEdit_ = nullptr;
-    QComboBox* categoryCombo_ = nullptr;
     QLabel* dirLabel_ = nullptr;
     QPushButton* changeDirBtn_ = nullptr;
     QPushButton* reloadBtn_ = nullptr;
+    QPushButton* expandAllBtn_ = nullptr;
+    QPushButton* collapseAllBtn_ = nullptr;
 
-    QTableWidget* table_ = nullptr;
-    QPushButton* addSelectedBtn_ = nullptr;
-    QPushButton* addWithTriggersBtn_ = nullptr;
+    QTreeWidget* tree_ = nullptr;
+    QLabel* statusLabel_ = nullptr;
     QPushButton* closeBtn_ = nullptr;
 
     std::vector<LoraItem> allItems_;
-    std::vector<int> filteredIndices_;
     QString currentLoraDir_;
 };
