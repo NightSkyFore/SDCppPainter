@@ -33,6 +33,7 @@ LoraWidget::LoraWidget(QWidget* parent)
     addBtn_ = new QPushButton("+ Add LoRA", this);
     removeBtn_ = new QPushButton("- Remove Selected", this);
     overviewBtn_ = new QPushButton("Overview", this);
+    overviewBtn_->setEnabled(false);
     btnLayout->addWidget(addBtn_);
     btnLayout->addWidget(removeBtn_);
     btnLayout->addWidget(overviewBtn_);
@@ -42,6 +43,8 @@ LoraWidget::LoraWidget(QWidget* parent)
     connect(addBtn_, &QPushButton::clicked, this, &LoraWidget::onAddClicked);
     connect(removeBtn_, &QPushButton::clicked, this, &LoraWidget::onRemoveClicked);
     connect(overviewBtn_, &QPushButton::clicked, this, &LoraWidget::onOverviewClicked);
+
+    updateOverviewButtonState();
 }
 
 void LoraWidget::addLoraRow(const QString& path, float weight) {
@@ -105,6 +108,7 @@ void LoraWidget::onBrowseClicked(int row) {
             QFileInfo fi(file);
             AppConfig::setLoraPath(fi.absolutePath());
         }
+        updateOverviewButtonState();
     }
 }
 
@@ -115,6 +119,23 @@ void LoraWidget::onOverviewClicked() {
     });
     connect(&dlg, &LoraOverviewDialog::triggerWordsSelected, this, &LoraWidget::triggerWordsRequested);
     dlg.exec();
+    updateOverviewButtonState();
+}
+
+void LoraWidget::updateOverviewButtonState() {
+    QString loraPath = AppConfig::getLoraPath();
+    bool valid = !loraPath.trimmed().isEmpty() && QDir(loraPath).exists();
+    overviewBtn_->setEnabled(valid);
+    if (valid) {
+        overviewBtn_->setToolTip("Open LoRA Overview and quick select");
+    } else {
+        overviewBtn_->setToolTip("Overview disabled: please browse and select a LoRA file to configure lora_path first");
+    }
+}
+
+void LoraWidget::showEvent(QShowEvent* event) {
+    QWidget::showEvent(event);
+    updateOverviewButtonState();
 }
 
 std::vector<SDLoraConfig> LoraWidget::getLoras() const {

@@ -16,9 +16,13 @@ public:
     std::vector<SDLoraConfig> getLoras() const;
     void clearLoras();
     void addLoraRow(const QString& path = QString(), float weight = 1.0f);
+    void updateOverviewButtonState();
 
 signals:
     void triggerWordsRequested(const QStringList& words);
+
+protected:
+    void showEvent(QShowEvent* event) override;
 
 private slots:
     void onAddClicked();
