@@ -55,7 +55,6 @@ bool SDBackend::loadModel(const SDModelConfig& config, QString& errorOut) {
         errorOut = "Model path cannot be empty.";
         return false;
     }
-
     sd_ctx_opt_t* ctx_opt = sd_ctx_opt_create();
     if (!ctx_opt) {
         errorOut = "Failed to allocate SD context options.";
@@ -80,6 +79,17 @@ bool SDBackend::loadModel(const SDModelConfig& config, QString& errorOut) {
         sd_opt_set_string(ctx_opt, "backend", "vulkan");
     } else {
         sd_opt_set_string(ctx_opt, "backend", "cpu");
+    }
+
+    // optimization for vae memory
+    sd_status_t vae_status = sd_opt_set_bool(
+        ctx_opt,
+        "vae_conv_direct",
+        true
+        );
+    if (vae_status != SD_STATUS_OK) {
+        qWarning() << sd_get_last_error();
+        return false;
     }
 
     sd_status_t status = sd_ctx_create(ctx_opt, &ctx_);
@@ -200,6 +210,17 @@ SDGenerationResult SDBackend::generate(const SDGenerationParams& params,
         sd_opt_set_string(img_opt, "sample.scheduler", params.sample_scheduler.toUtf8().constData());
     }
 
+    // optimization for vae tiling
+    sd_status_t vae_opt_status = sd_opt_set_bool(
+        img_opt,
+        "vae_tiling.enabled",
+        true
+        );
+    if (vae_opt_status != SD_STATUS_OK) {
+        qWarning() << sd_get_last_error();
+        return result;
+    }
+
     // Img2Img parameters
     if (params.is_img2img && !params.init_image.isNull()) {
         sd_tensor_t* init_tensor = qimageToSdTensor(params.init_image);
@@ -304,22 +325,23 @@ QImage SDBackend::preprocessCanny(const QImage& input,
                                   float highThresh,
                                   float lowThresh,
                                   bool invert) {
-    if (input.isNull()) return QImage();
+    return QImage();
+    // if (input.isNull()) return QImage();
 
-    sd_tensor_t* in_tensor = qimageToSdTensor(input);
-    if (!in_tensor) return QImage();
+    // sd_tensor_t* in_tensor = qimageToSdTensor(input);
+    // if (!in_tensor) return QImage();
 
-    sd_tensor_t* out_tensor = nullptr;
-    sd_status_t st = sd_preprocess_canny(in_tensor, highThresh, lowThresh, 0.5f, 1.0f, invert, &out_tensor);
-    sd_tensor_free(in_tensor);
+    // sd_tensor_t* out_tensor = nullptr;
+    // sd_status_t st = sd_preprocess_canny(in_tensor, highThresh, lowThresh, 0.5f, 1.0f, invert, &out_tensor);
+    // sd_tensor_free(in_tensor);
 
-    if (st != SD_STATUS_OK || !out_tensor) {
-        return QImage();
-    }
+    // if (st != SD_STATUS_OK || !out_tensor) {
+    //     return QImage();
+    // }
 
-    QImage out_img = sdTensorToQImage(out_tensor);
-    sd_tensor_free(out_tensor);
-    return out_img;
+    // QImage out_img = sdTensorToQImage(out_tensor);
+    // sd_tensor_free(out_tensor);
+    // return out_img;
 }
 
 QImage SDBackend::upscaleImage(const SDUpscaleParams& params, QString& errorOut) {
