@@ -642,22 +642,22 @@ QImage SDBackend::preprocessCanny(const QImage& input,
                                   float lowThresh,
                                   bool invert) {
     return QImage();
-    // if (input.isNull()) return QImage();
+    if (input.isNull()) return QImage();
 
-    // sd_tensor_t* in_tensor = qimageToSdTensor(input);
-    // if (!in_tensor) return QImage();
+    sd_tensor_t* in_tensor = qimageToSdTensor(input);
+    if (!in_tensor) return QImage();
 
-    // sd_tensor_t* out_tensor = nullptr;
-    // sd_status_t st = sd_preprocess_canny(in_tensor, highThresh, lowThresh, 0.5f, 1.0f, invert, &out_tensor);
-    // sd_tensor_free(in_tensor);
+    sd_tensor_t* out_tensor = nullptr;
+    sd_status_t st = sd_preprocess_canny(in_tensor, highThresh, lowThresh, 0.5f, 1.0f, invert, &out_tensor);
+    sd_tensor_free(in_tensor);
 
-    // if (st != SD_STATUS_OK || !out_tensor) {
-    //     return QImage();
-    // }
+    if (st != SD_STATUS_OK || !out_tensor) {
+        return QImage();
+    }
 
-    // QImage out_img = sdTensorToQImage(out_tensor);
-    // sd_tensor_free(out_tensor);
-    // return out_img;
+    QImage out_img = sdTensorToQImage(out_tensor);
+    sd_tensor_free(out_tensor);
+    return out_img;
 }
 
 QImage SDBackend::upscaleImage(const SDUpscaleParams& params,
