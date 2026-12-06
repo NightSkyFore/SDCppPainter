@@ -185,7 +185,7 @@ void printGenerationParams(const SDGenerationParams& params, const QString& mode
 
     if (params.adetailer.enabled) {
         int passIndex = 0;
-        for (const auto& slot : params.adetailer.slots) {
+        for (const auto& slot : params.adetailer.config_slots) {
             ++passIndex;
             if (!slot.enabled || slot.model_path.trimmed().isEmpty()) {
                 continue;
@@ -519,7 +519,7 @@ SDGenerationResult SDBackend::generate(const SDGenerationParams& params,
     };
     std::vector<ActiveADetailPass> activePasses;
     if (params.adetailer.enabled) {
-        for (const auto& slot : params.adetailer.slots) {
+        for (const auto& slot : params.adetailer.config_slots) {
             if (!slot.enabled || slot.model_path.trimmed().isEmpty()) {
                 continue;
             }

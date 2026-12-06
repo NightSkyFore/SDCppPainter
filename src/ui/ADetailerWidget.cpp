@@ -305,8 +305,9 @@ void ADetailerWidget::populateModelCombo(QComboBox* combo, const QString& select
     QString adDir = AppConfig::getAdetailerPath();
     if (!adDir.isEmpty()) {
         QStringList files = AppConfig::getDetectorsInDirectory(adDir);
-        for (const QString& fileName : files) {
-            combo->addItem(fileName, QDir(adDir).filePath(fileName));
+        QDir adDirectory(adDir);
+        for (const QString& fileName : std::as_const(files)) {
+            combo->addItem(fileName, adDirectory.filePath(fileName));
         }
     }
 
@@ -383,7 +384,7 @@ void ADetailerWidget::onBrowseModel(int slotIndex) {
 SDADetailerConfig ADetailerWidget::getConfig() const {
     SDADetailerConfig cfg;
     cfg.enabled = enableCb_->isChecked();
-    cfg.slots.reserve(slots_.size());
+    cfg.config_slots.reserve(slots_.size());
 
     for (const auto& sw : slots_) {
         SDADetailerSlotConfig slot;
@@ -425,7 +426,7 @@ SDADetailerConfig ADetailerWidget::getConfig() const {
         slot.sample_method = sw.samplerCombo->currentText();
         slot.sample_scheduler = sw.schedulerCombo->currentText();
 
-        cfg.slots.push_back(std::move(slot));
+        cfg.config_slots.push_back(std::move(slot));
     }
 
     return cfg;

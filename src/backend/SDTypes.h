@@ -65,7 +65,7 @@ struct SDADetailerSlotConfig {
 
 struct SDADetailerConfig {
     bool enabled = false;
-    std::vector<SDADetailerSlotConfig> slots;
+    std::vector<SDADetailerSlotConfig> config_slots;
 };
 
 struct SDModelConfig {
