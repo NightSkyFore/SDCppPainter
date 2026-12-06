@@ -53,8 +53,17 @@ void SDWorker::cancelGeneration() {
 void SDWorker::upscale(const SDUpscaleParams& params) {
     isBusy_ = true;
     emit statusChanged("Upscaling image...");
+
+    auto progressCb = [this](int step, int totalSteps, float time) {
+        emit upscaleProgress(step, totalSteps, time);
+    };
+
+    auto logCb = [this](int level, const QString& msg) {
+        emit logEmitted(level, msg);
+    };
+
     QString error;
-    QImage upscaled = SDBackend::upscaleImage(params, error);
+    QImage upscaled = SDBackend::upscaleImage(params, error, progressCb, logCb);
     bool ok = !upscaled.isNull();
     isBusy_ = false;
     emit upscaleFinished(ok, upscaled, error);
@@ -88,6 +97,7 @@ SDWorkerThread::SDWorkerThread(QObject* parent)
     connect(worker_, &SDWorker::generationProgress, this, &SDWorkerThread::generationProgress);
     connect(worker_, &SDWorker::previewReady, this, &SDWorkerThread::previewReady);
     connect(worker_, &SDWorker::generationFinished, this, &SDWorkerThread::generationFinished);
+    connect(worker_, &SDWorker::upscaleProgress, this, &SDWorkerThread::upscaleProgress);
     connect(worker_, &SDWorker::upscaleFinished, this, &SDWorkerThread::upscaleFinished);
     connect(worker_, &SDWorker::cannyFinished, this, &SDWorkerThread::cannyFinished);
     connect(worker_, &SDWorker::logEmitted, this, &SDWorkerThread::logEmitted);

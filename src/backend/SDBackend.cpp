@@ -1,6 +1,9 @@
 #include "SDBackend.h"
 #include <QDebug>
+#include <algorithm>
+#include <cstdio>
 #include <cstring>
+#include <memory>
 #include <vector>
 #include <string>
 
@@ -12,9 +15,48 @@ struct CallbackState {
     SDBackend::LogCallback logCb;
 };
 
-thread_local CallbackState* g_activeCallbacks = nullptr;
+std::mutex g_terminalMutex;
+bool g_progressLineOpen = false;
+
+void flushProgressLineLocked() {
+    if (g_progressLineOpen) {
+        std::fputc('\n', stdout);
+        std::fflush(stdout);
+        g_progressLineOpen = false;
+    }
+}
+
+void printProgressToTerminal(int step, int steps, float time) {
+    if (steps <= 0 || step <= 0) {
+        return;
+    }
+
+    constexpr int barWidth = 40;
+    const int clamped = std::clamp(step, 0, steps);
+    const int filled = static_cast<int>(static_cast<double>(clamped) / steps * barWidth);
+    const int head = (filled < barWidth) ? 1 : 0;
+    const std::string bar = std::string(filled, '=')
+                          + std::string(head, '>')
+                          + std::string(barWidth - filled - head, ' ');
+
+    const int percent = static_cast<int>(static_cast<double>(clamped) / steps * 100.0);
+    const char* unit = "s/it";
+    float speed = time;
+    if (speed > 0.0f && speed < 1.0f) {
+        speed = 1.0f / speed;
+        unit = "it/s";
+    }
+
+    std::lock_guard<std::mutex> lock(g_terminalMutex);
+    const char* end = (clamped >= steps) ? "\n" : "";
+    std::fprintf(stdout, "\r  |%s| %d/%d (%3d%%) - %.2f %s\033[K%s",
+                 bar.c_str(), clamped, steps, percent, speed, unit, end);
+    std::fflush(stdout);
+    g_progressLineOpen = (clamped < steps);
+}
 
 void globalProgressCallback(int step, int steps, float time, void* data) {
+    printProgressToTerminal(step, steps, time);
     auto* cb = static_cast<CallbackState*>(data);
     if (cb && cb->progressCb) {
         cb->progressCb(step, steps, time);
@@ -33,10 +75,129 @@ void globalPreviewCallback(int step, int frame_count, const sd_tensor_t* const* 
 }
 
 void globalLogCallback(enum sd_log_level_t level, const char* text, void* data) {
-    auto* cb = static_cast<CallbackState*>(data);
-    if (cb && cb->logCb && text) {
-        cb->logCb(static_cast<int>(level), QString::fromUtf8(text).trimmed());
+#if defined(SD_BUILD_DEBUG)
+    constexpr sd_log_level_t kMinLogLevel = SD_LOG_DEBUG;
+#else
+    constexpr sd_log_level_t kMinLogLevel = SD_LOG_INFO;
+#endif
+    if (level < kMinLogLevel || !text) return;
+
+    QString msg = QString::fromUtf8(text).trimmed();
+    if (msg.isEmpty()) return;
+
+    const char* levelTag = "INFO";
+    switch (level) {
+        case SD_LOG_DEBUG:   levelTag = "DEBUG"; break;
+        case SD_LOG_VERBOSE: levelTag = "VERBOSE"; break;
+        case SD_LOG_INFO:    levelTag = "INFO"; break;
+        case SD_LOG_WARN:    levelTag = "WARN"; break;
+        case SD_LOG_ERROR:   levelTag = "ERROR"; break;
     }
+
+    {
+        std::lock_guard<std::mutex> lock(g_terminalMutex);
+        flushProgressLineLocked();
+        FILE* stream = (level == SD_LOG_WARN || level == SD_LOG_ERROR) ? stderr : stdout;
+        std::fprintf(stream, "[%s] %s\n", levelTag, msg.toUtf8().constData());
+        std::fflush(stream);
+    }
+
+    auto* cb = static_cast<CallbackState*>(data);
+    if (cb && cb->logCb) {
+        cb->logCb(static_cast<int>(level), msg);
+    }
+}
+
+// Registers stable-diffusion.cpp callbacks for a single operation and resets them on scope exit.
+struct SdCallbackGuard {
+    SdCallbackGuard(CallbackState& state, bool enableProgress, bool enablePreview) {
+        sd_set_log_callback(globalLogCallback, &state);
+        if (enableProgress) {
+            sd_set_progress_callback(globalProgressCallback, &state);
+        } else {
+            sd_set_progress_callback(nullptr, nullptr);
+        }
+        if (enablePreview && state.previewCb) {
+            sd_set_preview_callback(globalPreviewCallback, "proj", 1, true, false, &state);
+        } else {
+            sd_set_preview_callback(nullptr, "none", 1, false, false, nullptr);
+        }
+    }
+
+    ~SdCallbackGuard() {
+        sd_set_preview_callback(nullptr, "none", 1, false, false, nullptr);
+        sd_set_progress_callback(nullptr, nullptr);
+        sd_set_log_callback(nullptr, nullptr);
+        std::lock_guard<std::mutex> lock(g_terminalMutex);
+        flushProgressLineLocked();
+    }
+};
+
+void printGenerationParams(const SDGenerationParams& params, const QString& modelPath) {
+    std::lock_guard<std::mutex> lock(g_terminalMutex);
+    flushProgressLineLocked();
+    std::fprintf(stdout, "\n========== Image Generation Params ==========\n");
+    std::fprintf(stdout, "Mode            : %s\n", params.is_img2img ? "img2img" : "txt2img");
+    std::fprintf(stdout, "Model           : %s\n", modelPath.toUtf8().constData());
+    std::fprintf(stdout, "Size            : %dx%d  (Batch: %d)\n",
+                 params.width > 0 ? params.width : 512,
+                 params.height > 0 ? params.height : 512,
+                 params.batch_count > 0 ? params.batch_count : 1);
+    std::fprintf(stdout, "Steps           : %d\n", params.steps > 0 ? params.steps : 20);
+    std::fprintf(stdout, "CFG Scale       : %.2f\n", params.cfg_scale);
+    std::fprintf(stdout, "Sampler         : %s  (Scheduler: %s)\n",
+                 params.sample_method.isEmpty() ? "default" : params.sample_method.toUtf8().constData(),
+                 params.sample_scheduler.isEmpty() ? "auto" : params.sample_scheduler.toUtf8().constData());
+    std::fprintf(stdout, "Seed            : %lld\n", static_cast<long long>(params.seed));
+    std::fprintf(stdout, "Clip Skip       : %d\n", params.clip_skip > 0 ? params.clip_skip : 1);
+    std::fprintf(stdout, "VAE Tiling      : enabled\n");
+    std::fprintf(stdout, "Prompt          : %s\n", params.prompt.toUtf8().constData());
+    std::fprintf(stdout, "Negative Prompt : %s\n", params.negative_prompt.toUtf8().constData());
+
+    if (params.is_img2img) {
+        std::fprintf(stdout, "Init Image      : %dx%d  (Strength: %.2f)\n",
+                     params.init_image.width(), params.init_image.height(), params.strength);
+        if (!params.mask_image.isNull()) {
+            std::fprintf(stdout, "Mask Image      : %dx%d\n",
+                         params.mask_image.width(), params.mask_image.height());
+        }
+    }
+
+    if (!params.loras.empty()) {
+        std::fprintf(stdout, "LoRAs (%zu)      :\n", params.loras.size());
+        for (size_t i = 0; i < params.loras.size(); ++i) {
+            std::fprintf(stdout, "  [%zu] %s (weight: %.2f)\n",
+                         i + 1,
+                         params.loras[i].path.toUtf8().constData(),
+                         params.loras[i].multiplier);
+        }
+    }
+
+    if (params.controlnet.enabled && !params.controlnet.control_image.isNull()) {
+        std::fprintf(stdout, "ControlNet      : %s (type: %s, strength: %.2f, image: %dx%d)\n",
+                     params.controlnet.model_path.toUtf8().constData(),
+                     params.controlnet.control_type.toUtf8().constData(),
+                     params.controlnet.strength,
+                     params.controlnet.control_image.width(),
+                     params.controlnet.control_image.height());
+    }
+    std::fprintf(stdout, "=============================================\n");
+    std::fflush(stdout);
+}
+
+void printUpscaleParams(const SDUpscaleParams& params) {
+    std::lock_guard<std::mutex> lock(g_terminalMutex);
+    flushProgressLineLocked();
+    std::fprintf(stdout, "\n========== Image Upscale Params ==========\n");
+    std::fprintf(stdout, "Upscaler Model  : %s\n", params.model_path.toUtf8().constData());
+    std::fprintf(stdout, "Input Size      : %dx%d\n",
+                 params.input_image.width(), params.input_image.height());
+    std::fprintf(stdout, "Tile Size       : %d\n", params.tile_size > 0 ? params.tile_size : 128);
+    std::fprintf(stdout, "Backend         : %s  (Threads: %d)\n",
+                 params.backend == "cpu" ? "cpu" : "vulkan",
+                 params.n_threads > 0 ? params.n_threads : 8);
+    std::fprintf(stdout, "==========================================\n");
+    std::fflush(stdout);
 }
 
 } // namespace
@@ -88,9 +249,14 @@ bool SDBackend::loadModel(const SDModelConfig& config, QString& errorOut) {
         true
         );
     if (vae_status != SD_STATUS_OK) {
-        qWarning() << sd_get_last_error();
+        const char* lastErr = sd_get_last_error();
+        errorOut = QString("Failed to set vae_conv_direct: %1").arg(lastErr ? lastErr : "Unknown error");
+        sd_opt_free(ctx_opt);
         return false;
     }
+
+    CallbackState loadCallbacks;
+    SdCallbackGuard callbackGuard(loadCallbacks, false, false);
 
     sd_status_t status = sd_ctx_create(ctx_opt, &ctx_);
     sd_opt_free(ctx_opt);
@@ -171,21 +337,14 @@ SDGenerationResult SDBackend::generate(const SDGenerationParams& params,
     state.progressCb = progressCb;
     state.previewCb = previewCb;
     state.logCb = logCb;
-    g_activeCallbacks = &state;
+    SdCallbackGuard callbackGuard(state, true, static_cast<bool>(previewCb));
 
-    sd_set_log_callback(globalLogCallback, &state);
-    sd_set_progress_callback(globalProgressCallback, &state);
+    printGenerationParams(params, currentModelPath_);
 
-    if (previewCb) {
-        sd_set_preview_callback(globalPreviewCallback, "proj", 1, true, false, &state);
-    } else {
-        sd_set_preview_callback(nullptr, "none", 1, false, false, nullptr);
-    }
-
-    sd_img_gen_opt_t* img_opt = sd_img_gen_opt_create();
+    std::unique_ptr<sd_img_gen_opt_t, decltype(&sd_opt_free)> img_opt_guard(sd_img_gen_opt_create(), sd_opt_free);
+    sd_img_gen_opt_t* img_opt = img_opt_guard.get();
     if (!img_opt) {
         result.error_message = "Failed to allocate image generation options.";
-        g_activeCallbacks = nullptr;
         return result;
     }
 
@@ -217,7 +376,8 @@ SDGenerationResult SDBackend::generate(const SDGenerationParams& params,
         true
         );
     if (vae_opt_status != SD_STATUS_OK) {
-        qWarning() << sd_get_last_error();
+        const char* err = sd_get_last_error();
+        result.error_message = QString("Failed to enable VAE tiling: %1").arg(err ? err : "Unknown error");
         return result;
     }
 
@@ -280,15 +440,12 @@ SDGenerationResult SDBackend::generate(const SDGenerationParams& params,
     // Generate
     sd_result_t* sd_res = nullptr;
     sd_status_t gen_status = sd_generate_image(ctx_, img_opt, &sd_res);
-    sd_opt_free(img_opt);
-
-    // Disable preview callback
-    sd_set_preview_callback(nullptr, "none", 1, false, false, nullptr);
-    sd_set_progress_callback(nullptr, nullptr);
-    sd_set_log_callback(nullptr, nullptr);
-    g_activeCallbacks = nullptr;
+    img_opt_guard.reset();
 
     if (gen_status != SD_STATUS_OK || !sd_res) {
+        if (sd_res) {
+            sd_result_free(sd_res);
+        }
         const char* err = sd_get_last_error();
         result.error_message = QString("Generation failed: %1").arg(err ? err : "Unknown error");
         result.success = false;
@@ -344,7 +501,10 @@ QImage SDBackend::preprocessCanny(const QImage& input,
     // return out_img;
 }
 
-QImage SDBackend::upscaleImage(const SDUpscaleParams& params, QString& errorOut) {
+QImage SDBackend::upscaleImage(const SDUpscaleParams& params,
+                                QString& errorOut,
+                                ProgressCallback progressCb,
+                                LogCallback logCb) {
     if (params.model_path.trimmed().isEmpty()) {
         errorOut = "Upscaler model path cannot be empty.";
         return QImage();
@@ -353,6 +513,13 @@ QImage SDBackend::upscaleImage(const SDUpscaleParams& params, QString& errorOut)
         errorOut = "Input image is null.";
         return QImage();
     }
+
+    CallbackState state;
+    state.progressCb = progressCb;
+    state.logCb = logCb;
+    SdCallbackGuard callbackGuard(state, true, false);
+
+    printUpscaleParams(params);
 
     sd_upscaler_opt_t* load_opt = sd_upscaler_opt_create();
     if (!load_opt) {

@@ -79,6 +79,10 @@ target_include_directories(SDCppPainter PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/third_party/stable-diffusion.cpp/include
 )
 
+target_compile_definitions(SDCppPainter PRIVATE
+    $<$<CONFIG:Debug>:SD_BUILD_DEBUG>
+)
+
 target_link_libraries(SDCppPainter PRIVATE
     ${QT_LIBRARIES}
     stable-diffusion

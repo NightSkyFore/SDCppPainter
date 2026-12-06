@@ -26,6 +26,7 @@ signals:
     void generationProgress(int step, int totalSteps, float time);
     void previewReady(const QImage& preview, int step);
     void generationFinished(const SDGenerationResult& result);
+    void upscaleProgress(int step, int totalSteps, float time);
     void upscaleFinished(bool success, const QImage& result, const QString& error);
     void cannyFinished(const QImage& result);
     void logEmitted(int level, const QString& message);
@@ -63,6 +64,7 @@ signals:
     void generationProgress(int step, int totalSteps, float time);
     void previewReady(const QImage& preview, int step);
     void generationFinished(const SDGenerationResult& result);
+    void upscaleProgress(int step, int totalSteps, float time);
     void upscaleFinished(bool success, const QImage& result, const QString& error);
     void cannyFinished(const QImage& result);
     void logEmitted(int level, const QString& message);

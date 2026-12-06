@@ -20,6 +20,7 @@ signals:
     void upscaleRequested(const SDUpscaleParams& params);
 
 public slots:
+    void onProgress(int step, int total, float time);
     void onUpscaleFinished(bool success, const QImage& result, const QString& error);
 
 private slots:

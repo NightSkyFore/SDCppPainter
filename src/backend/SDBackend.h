@@ -41,7 +41,10 @@ public:
                                   bool invert = false);
 
     // Upscaling (Extras)
-    static QImage upscaleImage(const SDUpscaleParams& params, QString& errorOut);
+    static QImage upscaleImage(const SDUpscaleParams& params,
+                               QString& errorOut,
+                               ProgressCallback progressCb = nullptr,
+                               LogCallback logCb = nullptr);
 
     // Helpers
     static sd_tensor_t* qimageToSdTensor(const QImage& img);

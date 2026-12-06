@@ -157,6 +157,7 @@ void MainWindow::setupConnections() {
 
     // Extras connections
     connect(extraTab_, &ExtraTab::upscaleRequested, &workerThread_, &SDWorkerThread::requestUpscale);
+    connect(&workerThread_, &SDWorkerThread::upscaleProgress, extraTab_, &ExtraTab::onProgress);
     connect(&workerThread_, &SDWorkerThread::upscaleFinished, extraTab_, &ExtraTab::onUpscaleFinished);
 
     // Cross-tab workflows

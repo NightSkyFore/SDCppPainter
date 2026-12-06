@@ -63,8 +63,8 @@ ExtraTab::ExtraTab(QWidget* parent)
     leftLayout->addWidget(upscaleBtn_);
 
     progressBar_ = new QProgressBar(leftContainer);
-    progressBar_->setRange(0, 0); // indeterminate during upscale
-    progressBar_->setVisible(false);
+    progressBar_->setRange(0, 100);
+    progressBar_->setValue(0);
     leftLayout->addWidget(progressBar_);
 
     statusLabel_ = new QLabel("Ready", leftContainer);
@@ -152,15 +152,33 @@ void ExtraTab::onUpscaleClicked() {
     params.backend = "vulkan";
 
     upscaleBtn_->setEnabled(false);
+    progressBar_->setRange(0, 100);
+    progressBar_->setValue(0);
     progressBar_->setVisible(true);
-    statusLabel_->setText("Upscaling in progress...");
+    statusLabel_->setText("Starting upscale...");
 
     emit upscaleRequested(params);
 }
 
+void ExtraTab::onProgress(int step, int total, float time) {
+    if (total > 0) {
+        if (progressBar_->maximum() != 100) {
+            progressBar_->setRange(0, 100);
+        }
+        int percent = static_cast<int>((static_cast<float>(step) / total) * 100);
+        progressBar_->setValue(percent);
+        if (step > 0) {
+            statusLabel_->setText(QString("Tile %1 / %2 (%3s)").arg(step).arg(total).arg(time, 0, 'f', 2));
+        } else {
+            statusLabel_->setText(QString("Upscaling 0 / %1 tiles...").arg(total));
+        }
+    }
+}
+
 void ExtraTab::onUpscaleFinished(bool success, const QImage& result, const QString& error) {
     upscaleBtn_->setEnabled(true);
-    progressBar_->setVisible(false);
+    progressBar_->setRange(0, 100);
+    progressBar_->setValue(success ? 100 : 0);
 
     if (success && !result.isNull()) {
         resultImage_ = result;
