@@ -244,6 +244,13 @@ void Img2ImgView::setupUi() {
     connect(controlNetWidget_, &ControlNetWidget::requestCannyPreprocessor,
             this, &Img2ImgView::requestCanny);
 
+    // ADetailer Section
+    auto* adBox = new QGroupBox("Integrated ADetailer", leftContainer);
+    auto* adBoxLayout = new QVBoxLayout(adBox);
+    aDetailerWidget_ = new ADetailerWidget(adBox);
+    adBoxLayout->addWidget(aDetailerWidget_);
+    leftLayout->addWidget(adBox);
+
     leftScroll->setWidget(leftContainer);
     splitter->addWidget(leftScroll);
 
@@ -373,6 +380,7 @@ void Img2ImgView::onGenerateClicked() {
 
     params.loras = loraWidget_->getLoras();
     params.controlnet = controlNetWidget_->getConfig();
+    params.adetailer = aDetailerWidget_->getConfig();
 
     generateBtn_->setEnabled(false);
     cancelBtn_->setEnabled(true);

@@ -4,6 +4,7 @@
 #include "backend/PNGInfoReader.h"
 #include "LoraWidget.h"
 #include "ControlNetWidget.h"
+#include "ADetailerWidget.h"
 #include "ImageGalleryWidget.h"
 #include <QWidget>
 #include <QPlainTextEdit>
@@ -26,6 +27,7 @@ public:
     ImageGalleryWidget* gallery() const { return gallery_; }
     LoraWidget* lora() const { return loraWidget_; }
     ControlNetWidget* controlNet() const { return controlNetWidget_; }
+    ADetailerWidget* adetailer() const { return aDetailerWidget_; }
 
 signals:
     void generateRequested(const SDGenerationParams& params);
@@ -69,6 +71,7 @@ private:
 
     LoraWidget* loraWidget_ = nullptr;
     ControlNetWidget* controlNetWidget_ = nullptr;
+    ADetailerWidget* aDetailerWidget_ = nullptr;
 
     // Right controls
     QPushButton* generateBtn_ = nullptr;

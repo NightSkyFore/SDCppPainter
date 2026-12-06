@@ -99,6 +99,8 @@ void SettingsDialog::setupUi() {
                       makeDirRow(checkpointPathEdit_, browseCheckpointBtn_, "Directory containing checkpoint models"));
     pathsForm->addRow("lora_path:",
                       makeDirRow(loraPathEdit_, browseLoraBtn_, "Directory containing LoRA models / lora.txt / lora.json"));
+    pathsForm->addRow("adetailer_path:",
+                      makeDirRow(adetailerPathEdit_, browseAdetailerBtn_, "Directory containing ADetailer YOLOv8 detector .safetensors files"));
     mainLayout->addWidget(pathsBox);
 
     // Custom / Additional entries in config.json
@@ -139,6 +141,7 @@ void SettingsDialog::setupUi() {
 
     connect(browseCheckpointBtn_, &QPushButton::clicked, this, &SettingsDialog::onBrowseCheckpointDir);
     connect(browseLoraBtn_, &QPushButton::clicked, this, &SettingsDialog::onBrowseLoraDir);
+    connect(browseAdetailerBtn_, &QPushButton::clicked, this, &SettingsDialog::onBrowseAdetailerDir);
     connect(addEntryBtn_, &QPushButton::clicked, this, &SettingsDialog::onAddEntryClicked);
     connect(removeEntryBtn_, &QPushButton::clicked, this, &SettingsDialog::onRemoveEntryClicked);
     connect(reloadBtn_, &QPushButton::clicked, this, &SettingsDialog::onReloadClicked);
@@ -150,10 +153,11 @@ void SettingsDialog::loadFromConfig() {
     QJsonObject obj = AppConfig::loadConfig();
     checkpointPathEdit_->setText(obj.value("checkpoint_path").toString());
     loraPathEdit_->setText(obj.value("lora_path").toString());
+    adetailerPathEdit_->setText(obj.value("adetailer_path").toString());
 
     extraTable_->setRowCount(0);
     for (auto it = obj.constBegin(); it != obj.constEnd(); ++it) {
-        if (it.key() == "checkpoint_path" || it.key() == "lora_path") {
+        if (it.key() == "checkpoint_path" || it.key() == "lora_path" || it.key() == "adetailer_path") {
             continue;
         }
         int row = extraTable_->rowCount();
@@ -183,6 +187,10 @@ void SettingsDialog::onBrowseLoraDir() {
     browseDirectory(loraPathEdit_, "Select LoRA Directory");
 }
 
+void SettingsDialog::onBrowseAdetailerDir() {
+    browseDirectory(adetailerPathEdit_, "Select ADetailer Detector Directory");
+}
+
 void SettingsDialog::onAddEntryClicked() {
     int row = extraTable_->rowCount();
     extraTable_->insertRow(row);
@@ -208,6 +216,7 @@ void SettingsDialog::onReloadClicked() {
 void SettingsDialog::onSaveClicked() {
     QString checkpointDir = checkpointPathEdit_->text().trimmed();
     QString loraDir = loraPathEdit_->text().trimmed();
+    QString adetailerDir = adetailerPathEdit_->text().trimmed();
 
     QStringList missingDirs;
     if (!checkpointDir.isEmpty() && !QDir(checkpointDir).exists()) {
@@ -215,6 +224,9 @@ void SettingsDialog::onSaveClicked() {
     }
     if (!loraDir.isEmpty() && !QDir(loraDir).exists()) {
         missingDirs << QString("lora_path: %1").arg(loraDir);
+    }
+    if (!adetailerDir.isEmpty() && !QDir(adetailerDir).exists()) {
+        missingDirs << QString("adetailer_path: %1").arg(adetailerDir);
     }
     if (!missingDirs.isEmpty()) {
         auto reply = QMessageBox::question(
@@ -236,6 +248,9 @@ void SettingsDialog::onSaveClicked() {
     if (!loraDir.isEmpty()) {
         newObj["lora_path"] = loraDir;
     }
+    if (!adetailerDir.isEmpty()) {
+        newObj["adetailer_path"] = adetailerDir;
+    }
 
     QSet<QString> seenKeys;
     for (int r = 0; r < extraTable_->rowCount(); ++r) {
@@ -252,7 +267,7 @@ void SettingsDialog::onSaveClicked() {
                                  QString("Row %1 has a value without a key.").arg(r + 1));
             return;
         }
-        if (key == "checkpoint_path" || key == "lora_path") {
+        if (key == "checkpoint_path" || key == "lora_path" || key == "adetailer_path") {
             QMessageBox::warning(this, "Reserved Key",
                                  QString("Please configure '%1' in the Directory Settings section above.").arg(key));
             return;

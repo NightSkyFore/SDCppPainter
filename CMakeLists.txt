@@ -50,6 +50,7 @@ set(SOURCES
     src/ui/LoraOverviewDialog.cpp
     src/ui/SettingsDialog.cpp
     src/ui/ControlNetWidget.cpp
+    src/ui/ADetailerWidget.cpp
     src/ui/ImageGalleryWidget.cpp
 )
 
@@ -69,6 +70,7 @@ set(HEADERS
     src/ui/LoraOverviewDialog.h
     src/ui/SettingsDialog.h
     src/ui/ControlNetWidget.h
+    src/ui/ADetailerWidget.h
     src/ui/ImageGalleryWidget.h
 )
 

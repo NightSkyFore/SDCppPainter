@@ -82,7 +82,18 @@ bool AppConfig::setLoraPath(const QString& path) {
     return saveConfig(obj);
 }
 
-QStringList AppConfig::getCheckpointsInDirectory(const QString& dirPath) {
+QString AppConfig::getAdetailerPath() {
+    return loadConfig().value("adetailer_path").toString();
+}
+
+bool AppConfig::setAdetailerPath(const QString& path) {
+    QJsonObject obj = loadConfig();
+    obj["adetailer_path"] = path;
+    return saveConfig(obj);
+}
+
+namespace {
+QStringList listFilteredFiles(const QString& dirPath, const QStringList& filters) {
     if (dirPath.isEmpty()) {
         return {};
     }
@@ -92,6 +103,14 @@ QStringList AppConfig::getCheckpointsInDirectory(const QString& dirPath) {
         return {};
     }
 
-    QStringList filters = {"*.safetensors", "*.gguf", "*.ckpt", "*.bin"};
     return dir.entryList(filters, QDir::Files, QDir::Name);
+}
+} // namespace
+
+QStringList AppConfig::getCheckpointsInDirectory(const QString& dirPath) {
+    return listFilteredFiles(dirPath, {"*.safetensors", "*.gguf", "*.ckpt", "*.bin"});
+}
+
+QStringList AppConfig::getDetectorsInDirectory(const QString& dirPath) {
+    return listFilteredFiles(dirPath, {"*.safetensors"});
 }

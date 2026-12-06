@@ -283,6 +283,12 @@ void MainWindow::onSettingsClicked() {
         if (img2ImgView_ && img2ImgView_->lora()) {
             img2ImgView_->lora()->updateOverviewButtonState();
         }
+        if (txt2ImgView_ && txt2ImgView_->adetailer()) {
+            txt2ImgView_->adetailer()->refreshDetectorModels();
+        }
+        if (img2ImgView_ && img2ImgView_->adetailer()) {
+            img2ImgView_->adetailer()->refreshDetectorModels();
+        }
         statusBar()->showMessage("Settings updated in config.json.", 5000);
     }
 }

@@ -55,4 +55,6 @@ private:
     mutable std::mutex ctxMutex_;
     QString currentModelPath_;
     QString currentControlNetPath_;
+    QString currentBackend_ = "vulkan";
+    int currentThreads_ = 8;
 };

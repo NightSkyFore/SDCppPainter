@@ -1,5 +1,6 @@
 #include "SDBackend.h"
 #include <QDebug>
+#include <QStringList>
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
@@ -181,8 +182,60 @@ void printGenerationParams(const SDGenerationParams& params, const QString& mode
                      params.controlnet.control_image.width(),
                      params.controlnet.control_image.height());
     }
+
+    if (params.adetailer.enabled) {
+        int passIndex = 0;
+        for (const auto& slot : params.adetailer.slots) {
+            ++passIndex;
+            if (!slot.enabled || slot.model_path.trimmed().isEmpty()) {
+                continue;
+            }
+            std::fprintf(stdout, "ADetailer [%d]   : %s (conf: %.2f, strength: %.2f, blur: %d, pad: %d)\n",
+                         passIndex,
+                         slot.model_path.toUtf8().constData(),
+                         slot.confidence,
+                         slot.denoising_strength,
+                         slot.mask_blur,
+                         slot.inpaint_padding);
+        }
+    }
     std::fprintf(stdout, "=============================================\n");
     std::fflush(stdout);
+}
+
+QString buildAdetailArgs(const SDADetailerSlotConfig& slot) {
+    QStringList args;
+    args << QString("input_size=%1").arg(slot.input_size)
+         << QString("confidence=%1").arg(slot.confidence, 0, 'f', 4)
+         << QString("nms=%1").arg(slot.nms_threshold, 0, 'f', 4)
+         << QString("mask_k_largest=%1").arg(slot.mask_k_largest)
+         << QString("mask_filter_method=%1").arg(slot.mask_filter_method)
+         << QString("mask_min_ratio=%1").arg(slot.mask_min_ratio, 0, 'f', 4)
+         << QString("mask_max_ratio=%1").arg(slot.mask_max_ratio, 0, 'f', 4)
+         << QString("sort_by=%1").arg(slot.sort_by)
+         << QString("x_offset=%1").arg(slot.x_offset)
+         << QString("y_offset=%1").arg(slot.y_offset)
+         << QString("dilate_erode=%1").arg(slot.dilate_erode)
+         << QString("mask_mode=%1").arg(slot.mask_mode)
+         << QString("mask_blur=%1").arg(slot.mask_blur)
+         << QString("inpaint_padding=%1").arg(slot.inpaint_padding)
+         << QString("inpaint_only_masked=%1").arg(slot.inpaint_only_masked ? "true" : "false")
+         << QString("denoising_strength=%1").arg(slot.denoising_strength, 0, 'f', 4);
+    if (slot.use_inpaint_width_height) {
+        args << QString("inpaint_width=%1").arg(slot.inpaint_width)
+             << QString("inpaint_height=%1").arg(slot.inpaint_height);
+    }
+    if (slot.use_steps) {
+        args << QString("steps=%1").arg(slot.steps);
+    }
+    if (slot.use_cfg_scale) {
+        args << QString("cfg_scale=%1").arg(slot.cfg_scale, 0, 'f', 3);
+    }
+    if (slot.use_sampler) {
+        args << QString("sample_method=%1").arg(slot.sample_method)
+             << QString("scheduler=%1").arg(slot.sample_scheduler);
+    }
+    return args.join(',');
 }
 
 void printUpscaleParams(const SDUpscaleParams& params) {
@@ -270,6 +323,8 @@ bool SDBackend::loadModel(const SDModelConfig& config, QString& errorOut) {
 
     currentModelPath_ = config.model_path;
     currentControlNetPath_ = config.control_net_path;
+    currentBackend_ = (backend == "vulkan") ? "vulkan" : "cpu";
+    currentThreads_ = config.n_threads > 0 ? config.n_threads : 8;
     return true;
 }
 
@@ -280,6 +335,8 @@ void SDBackend::unloadModel() {
     }
     currentModelPath_.clear();
     currentControlNetPath_.clear();
+    currentBackend_ = "vulkan";
+    currentThreads_ = 8;
 }
 
 bool SDBackend::isModelLoaded() const {
@@ -452,21 +509,123 @@ SDGenerationResult SDBackend::generate(const SDGenerationParams& params,
         return result;
     }
 
-    // Collect images and generation info
+    std::unique_ptr<sd_result_t, decltype(&sd_result_free)> sd_res_guard(sd_res, sd_result_free);
+
+    // Prepare active ADetailer passes (loaded once per generation batch, freed after use)
+    using AdetailerPtr = std::unique_ptr<sd_adetailer_t, decltype(&sd_adetailer_free)>;
+    struct ActiveADetailPass {
+        const SDADetailerSlotConfig* slot = nullptr;
+        AdetailerPtr detector{nullptr, sd_adetailer_free};
+    };
+    std::vector<ActiveADetailPass> activePasses;
+    if (params.adetailer.enabled) {
+        for (const auto& slot : params.adetailer.slots) {
+            if (!slot.enabled || slot.model_path.trimmed().isEmpty()) {
+                continue;
+            }
+            std::unique_ptr<sd_adetailer_opt_t, decltype(&sd_opt_free)> load_opt(sd_adetailer_opt_create(), sd_opt_free);
+            if (!load_opt) {
+                result.error_message = "Failed to allocate ADetailer options.";
+                return result;
+            }
+            sd_opt_set_string(load_opt.get(), "model_path", slot.model_path.trimmed().toUtf8().constData());
+            sd_opt_set_int(load_opt.get(), "n_threads", currentThreads_);
+            sd_opt_set_string(load_opt.get(), "backend", currentBackend_.toUtf8().constData());
+
+            sd_adetailer_t* raw_det = nullptr;
+            sd_status_t det_status = sd_adetailer_create(load_opt.get(), &raw_det);
+            if (det_status != SD_STATUS_OK || !raw_det) {
+                const char* err = sd_get_last_error();
+                result.error_message = QString("ADetailer load failed (%1): %2")
+                                           .arg(slot.model_path, err ? err : "Unknown error");
+                return result;
+            }
+            ActiveADetailPass pass;
+            pass.slot = &slot;
+            pass.detector = AdetailerPtr(raw_det, sd_adetailer_free);
+            activePasses.push_back(std::move(pass));
+        }
+    }
+
+    // Collect images and run ADetailer passes if active
     size_t count = sd_result_get_image_count(sd_res);
     for (size_t i = 0; i < count; ++i) {
         const sd_tensor_t* tensor = sd_result_get_image(sd_res, i);
-        if (tensor) {
-            QImage img = sdTensorToQImage(tensor);
+        const char* base_info = sd_result_get_generation_info(sd_res, i);
+        QString finalInfo = base_info ? QString::fromUtf8(base_info) : QString();
+
+        std::unique_ptr<sd_result_t, decltype(&sd_result_free)> current_ad_res(nullptr, sd_result_free);
+        const sd_tensor_t* current_tensor = tensor;
+
+        for (const auto& pass : activePasses) {
+            if (!current_tensor) {
+                break;
+            }
+            std::unique_ptr<sd_adetail_opt_t, decltype(&sd_opt_free)> ad_opt(sd_adetail_opt_create(), sd_opt_free);
+            if (!ad_opt) {
+                result.error_message = "Failed to allocate ADetailer pass options.";
+                return result;
+            }
+
+            sd_opt_set_tensor(ad_opt.get(), "image", current_tensor);
+            sd_opt_set_string(ad_opt.get(), "prompt", params.prompt.toUtf8().constData());
+            if (!params.negative_prompt.isEmpty()) {
+                sd_opt_set_string(ad_opt.get(), "negative_prompt", params.negative_prompt.toUtf8().constData());
+            }
+            sd_opt_set_int(ad_opt.get(), "sample.steps", params.steps > 0 ? params.steps : 20);
+            sd_opt_set_float(ad_opt.get(), "sample.guidance.txt_cfg", params.cfg_scale);
+            sd_opt_set_int(ad_opt.get(), "seed", params.seed >= 0 ? params.seed + static_cast<int64_t>(i) : params.seed);
+            sd_opt_set_int(ad_opt.get(), "clip_skip", params.clip_skip > 0 ? params.clip_skip : 1);
+            sd_opt_set_bool(ad_opt.get(), "vae_tiling.enabled", true);
+
+            if (!params.sample_method.isEmpty()) {
+                sd_opt_set_string(ad_opt.get(), "sample.method", params.sample_method.toUtf8().constData());
+            }
+            if (!params.sample_scheduler.isEmpty() && params.sample_scheduler != "auto") {
+                sd_opt_set_string(ad_opt.get(), "sample.scheduler", params.sample_scheduler.toUtf8().constData());
+            }
+            if (!loras.empty()) {
+                sd_opt_set_loras(ad_opt.get(), "loras", loras.data(), loras.size());
+            }
+
+            if (!pass.slot->prompt.isEmpty()) {
+                sd_opt_set_string(ad_opt.get(), "adetail.prompt", pass.slot->prompt.toUtf8().constData());
+            }
+            if (!pass.slot->negative_prompt.isEmpty()) {
+                sd_opt_set_string(ad_opt.get(), "adetail.negative_prompt", pass.slot->negative_prompt.toUtf8().constData());
+            }
+            QString adArgs = buildAdetailArgs(*pass.slot);
+            sd_opt_set_string(ad_opt.get(), "adetail.args", adArgs.toUtf8().constData());
+
+            sd_result_t* next_res = nullptr;
+            sd_status_t ad_status = sd_adetail(pass.detector.get(), ctx_, ad_opt.get(), &next_res);
+            if (ad_status != SD_STATUS_OK || !next_res || sd_result_get_image_count(next_res) == 0) {
+                if (next_res) {
+                    sd_result_free(next_res);
+                }
+                const char* err = sd_get_last_error();
+                result.error_message = QString("ADetailer failed: %1").arg(err ? err : "Unknown error");
+                result.success = false;
+                return result;
+            }
+
+            current_ad_res.reset(next_res);
+            current_tensor = sd_result_get_image(current_ad_res.get(), 0);
+            const char* ad_info = sd_result_get_generation_info(current_ad_res.get(), 0);
+            if (ad_info && *ad_info) {
+                finalInfo = QString::fromUtf8(ad_info);
+            }
+        }
+
+        if (current_tensor) {
+            QImage img = sdTensorToQImage(current_tensor);
             if (!img.isNull()) {
                 result.images.append(img);
             }
         }
-        const char* info = sd_result_get_generation_info(sd_res, i);
-        result.generation_infos.append(info ? QString::fromUtf8(info) : QString());
+        result.generation_infos.append(finalInfo);
     }
 
-    sd_result_free(sd_res);
     result.success = !result.images.isEmpty();
     return result;
 }

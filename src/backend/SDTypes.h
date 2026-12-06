@@ -20,6 +20,54 @@ struct SDControlNetConfig {
     QImage control_image;
 };
 
+struct SDADetailerSlotConfig {
+    bool enabled = false;
+    QString model_path;
+    QString prompt;
+    QString negative_prompt;
+
+    // Detection
+    float confidence = 0.3f;
+    float nms_threshold = 0.45f;
+    int input_size = 640;
+    int mask_k_largest = 0;
+    QString mask_filter_method = "area"; // area, confidence
+    float mask_min_ratio = 0.0f;
+    float mask_max_ratio = 1.0f;
+    QString sort_by = "none"; // none, left_to_right, center_to_edge, area
+
+    // Mask preprocessing
+    int x_offset = 0;
+    int y_offset = 0;
+    int dilate_erode = 4;
+    QString mask_mode = "none"; // none, merge, merge_invert
+
+    // Inpainting
+    int mask_blur = 4;
+    float denoising_strength = 0.4f;
+    bool inpaint_only_masked = true;
+    int inpaint_padding = 32;
+
+    bool use_inpaint_width_height = false;
+    int inpaint_width = 512;
+    int inpaint_height = 512;
+
+    bool use_steps = false;
+    int steps = 20;
+
+    bool use_cfg_scale = false;
+    float cfg_scale = 7.0f;
+
+    bool use_sampler = false;
+    QString sample_method = "euler";
+    QString sample_scheduler = "discrete";
+};
+
+struct SDADetailerConfig {
+    bool enabled = false;
+    std::vector<SDADetailerSlotConfig> slots;
+};
+
 struct SDModelConfig {
     QString model_path;
     QString vae_path;
@@ -51,6 +99,7 @@ struct SDGenerationParams {
     // Plugins / Extensions
     std::vector<SDLoraConfig> loras;
     SDControlNetConfig controlnet;
+    SDADetailerConfig adetailer;
 };
 
 struct SDGenerationResult {

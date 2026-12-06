@@ -25,6 +25,13 @@ public:
     static QString getLoraPath();
     static bool setLoraPath(const QString& path);
 
+    // Read / Write adetailer_path
+    static QString getAdetailerPath();
+    static bool setAdetailerPath(const QString& path);
+
     // Scan directory for checkpoint files (*.safetensors, *.gguf, *.ckpt, *.bin)
     static QStringList getCheckpointsInDirectory(const QString& dirPath);
+
+    // Scan directory for ADetailer YOLOv8 detector files (*.safetensors)
+    static QStringList getDetectorsInDirectory(const QString& dirPath);
 };
