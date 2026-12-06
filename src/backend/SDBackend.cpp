@@ -50,7 +50,7 @@ void printProgressToTerminal(int step, int steps, float time) {
 
     std::lock_guard<std::mutex> lock(g_terminalMutex);
     const char* end = (clamped >= steps) ? "\n" : "";
-    std::fprintf(stdout, "\r  |%s| %d/%d (%3d%%) - %.2f %s\033[K%s",
+    std::fprintf(stdout, "\r  |%s| \t%d/%d (%3d%%) - %.2f %s\033[K%s",
                  bar.c_str(), clamped, steps, percent, speed, unit, end);
     std::fflush(stdout);
     g_progressLineOpen = (clamped < steps);
