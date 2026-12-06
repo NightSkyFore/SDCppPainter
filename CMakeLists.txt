@@ -48,6 +48,7 @@ set(SOURCES
     src/ui/ExtraTab.cpp
     src/ui/LoraWidget.cpp
     src/ui/LoraOverviewDialog.cpp
+    src/ui/SettingsDialog.cpp
     src/ui/ControlNetWidget.cpp
     src/ui/ImageGalleryWidget.cpp
 )
@@ -66,6 +67,7 @@ set(HEADERS
     src/ui/ExtraTab.h
     src/ui/LoraWidget.h
     src/ui/LoraOverviewDialog.h
+    src/ui/SettingsDialog.h
     src/ui/ControlNetWidget.h
     src/ui/ImageGalleryWidget.h
 )

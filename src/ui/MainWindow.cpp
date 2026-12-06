@@ -1,4 +1,5 @@
 #include "MainWindow.h"
+#include "SettingsDialog.h"
 #include "backend/AppConfig.h"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
@@ -81,6 +82,10 @@ void MainWindow::setupUi() {
     modelStatusLabel_->setStyleSheet("color: #bbb;");
     headerLayout->addWidget(modelStatusLabel_);
 
+    settingsBtn_ = new QPushButton("Settings");
+    settingsBtn_->setToolTip("Edit config.json settings");
+    headerLayout->addWidget(settingsBtn_);
+
     mainLayout->addWidget(headerBox);
 
     // ================= Central Tab Widget (paint, info, extra) =================
@@ -121,6 +126,7 @@ void MainWindow::setupConnections() {
     connect(browseModelBtn_, &QPushButton::clicked, this, &MainWindow::onBrowseModel);
     connect(browseVaeBtn_, &QPushButton::clicked, this, &MainWindow::onBrowseVae);
     connect(loadModelBtn_, &QPushButton::clicked, this, &MainWindow::onLoadModelClicked);
+    connect(settingsBtn_, &QPushButton::clicked, this, &MainWindow::onSettingsClicked);
     connect(modelCombo_, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int) {
         modelCombo_->setToolTip(modelCombo_->currentData().toString());
     });
@@ -264,6 +270,20 @@ void MainWindow::onLoadModelClicked() {
     loadModelBtn_->setEnabled(false);
     modelStatusLabel_->setText("Loading model...");
     workerThread_.requestLoadModel(config);
+}
+
+void MainWindow::onSettingsClicked() {
+    SettingsDialog dlg(this);
+    if (dlg.exec() == QDialog::Accepted) {
+        updateModelSelector(AppConfig::getCheckpointPath(), getSelectedModelPath());
+        if (txt2ImgView_ && txt2ImgView_->lora()) {
+            txt2ImgView_->lora()->updateOverviewButtonState();
+        }
+        if (img2ImgView_ && img2ImgView_->lora()) {
+            img2ImgView_->lora()->updateOverviewButtonState();
+        }
+        statusBar()->showMessage("Settings updated in config.json.", 5000);
+    }
 }
 
 void MainWindow::onModelLoaded(bool success, const QString& error, const QString& versionName) {

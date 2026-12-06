@@ -26,6 +26,7 @@ public:
     void setInitImage(const QImage& img);
 
     ImageGalleryWidget* gallery() const { return gallery_; }
+    LoraWidget* lora() const { return loraWidget_; }
     ControlNetWidget* controlNet() const { return controlNetWidget_; }
 
 signals:

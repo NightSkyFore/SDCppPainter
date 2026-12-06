@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QJsonObject>
 #include <QString>
 #include <QStringList>
 
@@ -11,6 +12,10 @@ public:
 
     // Ensures directory exists and empty config.json exists if missing
     static void ensureConfigExists();
+
+    // Read / Write full config.json object
+    static QJsonObject loadConfig();
+    static bool saveConfig(const QJsonObject& obj);
 
     // Read / Write checkpoint_path
     static QString getCheckpointPath();

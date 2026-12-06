@@ -34,92 +34,52 @@ void AppConfig::ensureConfigExists() {
     }
 }
 
-QString AppConfig::getCheckpointPath() {
+QJsonObject AppConfig::loadConfig() {
     ensureConfigExists();
 
     QFile file(getConfigFilePath());
     if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        return QString();
+        return QJsonObject();
     }
 
     QByteArray data = file.readAll();
     file.close();
 
     QJsonDocument doc = QJsonDocument::fromJson(data);
-    if (!doc.isObject()) {
-        return QString();
+    return doc.isObject() ? doc.object() : QJsonObject();
+}
+
+bool AppConfig::saveConfig(const QJsonObject& obj) {
+    ensureConfigExists();
+
+    QFile writeFile(getConfigFilePath());
+    if (!writeFile.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
+        return false;
     }
 
-    return doc.object().value("checkpoint_path").toString();
+    writeFile.write(QJsonDocument(obj).toJson(QJsonDocument::Indented));
+    writeFile.close();
+    return true;
+}
+
+QString AppConfig::getCheckpointPath() {
+    return loadConfig().value("checkpoint_path").toString();
 }
 
 bool AppConfig::setCheckpointPath(const QString& path) {
-    ensureConfigExists();
-
-    QJsonObject obj;
-    QFile readFile(getConfigFilePath());
-    if (readFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        QJsonDocument doc = QJsonDocument::fromJson(readFile.readAll());
-        readFile.close();
-        if (doc.isObject()) {
-            obj = doc.object();
-        }
-    }
-
+    QJsonObject obj = loadConfig();
     obj["checkpoint_path"] = path;
-
-    QFile writeFile(getConfigFilePath());
-    if (!writeFile.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
-        return false;
-    }
-
-    writeFile.write(QJsonDocument(obj).toJson(QJsonDocument::Indented));
-    writeFile.close();
-    return true;
+    return saveConfig(obj);
 }
 
 QString AppConfig::getLoraPath() {
-    ensureConfigExists();
-
-    QFile file(getConfigFilePath());
-    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        return QString();
-    }
-
-    QByteArray data = file.readAll();
-    file.close();
-
-    QJsonDocument doc = QJsonDocument::fromJson(data);
-    if (!doc.isObject()) {
-        return QString();
-    }
-
-    return doc.object().value("lora_path").toString();
+    return loadConfig().value("lora_path").toString();
 }
 
 bool AppConfig::setLoraPath(const QString& path) {
-    ensureConfigExists();
-
-    QJsonObject obj;
-    QFile readFile(getConfigFilePath());
-    if (readFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        QJsonDocument doc = QJsonDocument::fromJson(readFile.readAll());
-        readFile.close();
-        if (doc.isObject()) {
-            obj = doc.object();
-        }
-    }
-
+    QJsonObject obj = loadConfig();
     obj["lora_path"] = path;
-
-    QFile writeFile(getConfigFilePath());
-    if (!writeFile.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
-        return false;
-    }
-
-    writeFile.write(QJsonDocument(obj).toJson(QJsonDocument::Indented));
-    writeFile.close();
-    return true;
+    return saveConfig(obj);
 }
 
 QStringList AppConfig::getCheckpointsInDirectory(const QString& dirPath) {

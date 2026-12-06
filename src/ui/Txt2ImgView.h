@@ -24,6 +24,7 @@ public:
 
     void setParameters(const ParsedPNGInfo& info);
     ImageGalleryWidget* gallery() const { return gallery_; }
+    LoraWidget* lora() const { return loraWidget_; }
     ControlNetWidget* controlNet() const { return controlNetWidget_; }
 
 signals:

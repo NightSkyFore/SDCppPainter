@@ -25,6 +25,7 @@ private slots:
     void onBrowseModel();
     void onBrowseVae();
     void onLoadModelClicked();
+    void onSettingsClicked();
     void onModelLoaded(bool success, const QString& error, const QString& versionName);
 
     // Cross-tab workflows
@@ -51,6 +52,7 @@ private:
     QSpinBox* threadsSpin_ = nullptr;
     QPushButton* loadModelBtn_ = nullptr;
     QLabel* modelStatusLabel_ = nullptr;
+    QPushButton* settingsBtn_ = nullptr;
 
     // Tabs
     QTabWidget* mainTabWidget_ = nullptr;
