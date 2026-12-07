@@ -101,6 +101,8 @@ void SettingsDialog::setupUi() {
                       makeDirRow(loraPathEdit_, browseLoraBtn_, "Directory containing LoRA models / lora.txt / lora.json"));
     pathsForm->addRow("adetailer_path:",
                       makeDirRow(adetailerPathEdit_, browseAdetailerBtn_, "Directory containing ADetailer YOLOv8 detector .safetensors files"));
+    pathsForm->addRow("upscaler_path:",
+                      makeDirRow(upscalerPathEdit_, browseUpscalerBtn_, "Directory containing Hires / ESRGAN upscaler models"));
     mainLayout->addWidget(pathsBox);
 
     // Custom / Additional entries in config.json
@@ -142,6 +144,7 @@ void SettingsDialog::setupUi() {
     connect(browseCheckpointBtn_, &QPushButton::clicked, this, &SettingsDialog::onBrowseCheckpointDir);
     connect(browseLoraBtn_, &QPushButton::clicked, this, &SettingsDialog::onBrowseLoraDir);
     connect(browseAdetailerBtn_, &QPushButton::clicked, this, &SettingsDialog::onBrowseAdetailerDir);
+    connect(browseUpscalerBtn_, &QPushButton::clicked, this, &SettingsDialog::onBrowseUpscalerDir);
     connect(addEntryBtn_, &QPushButton::clicked, this, &SettingsDialog::onAddEntryClicked);
     connect(removeEntryBtn_, &QPushButton::clicked, this, &SettingsDialog::onRemoveEntryClicked);
     connect(reloadBtn_, &QPushButton::clicked, this, &SettingsDialog::onReloadClicked);
@@ -154,10 +157,12 @@ void SettingsDialog::loadFromConfig() {
     checkpointPathEdit_->setText(obj.value("checkpoint_path").toString());
     loraPathEdit_->setText(obj.value("lora_path").toString());
     adetailerPathEdit_->setText(obj.value("adetailer_path").toString());
+    upscalerPathEdit_->setText(obj.value("upscaler_path").toString());
 
     extraTable_->setRowCount(0);
     for (auto it = obj.constBegin(); it != obj.constEnd(); ++it) {
-        if (it.key() == "checkpoint_path" || it.key() == "lora_path" || it.key() == "adetailer_path") {
+        if (it.key() == "checkpoint_path" || it.key() == "lora_path" ||
+            it.key() == "adetailer_path" || it.key() == "upscaler_path") {
             continue;
         }
         int row = extraTable_->rowCount();
@@ -191,6 +196,10 @@ void SettingsDialog::onBrowseAdetailerDir() {
     browseDirectory(adetailerPathEdit_, "Select ADetailer Detector Directory");
 }
 
+void SettingsDialog::onBrowseUpscalerDir() {
+    browseDirectory(upscalerPathEdit_, "Select Upscaler Directory");
+}
+
 void SettingsDialog::onAddEntryClicked() {
     int row = extraTable_->rowCount();
     extraTable_->insertRow(row);
@@ -217,6 +226,7 @@ void SettingsDialog::onSaveClicked() {
     QString checkpointDir = checkpointPathEdit_->text().trimmed();
     QString loraDir = loraPathEdit_->text().trimmed();
     QString adetailerDir = adetailerPathEdit_->text().trimmed();
+    QString upscalerDir = upscalerPathEdit_->text().trimmed();
 
     QStringList missingDirs;
     if (!checkpointDir.isEmpty() && !QDir(checkpointDir).exists()) {
@@ -227,6 +237,9 @@ void SettingsDialog::onSaveClicked() {
     }
     if (!adetailerDir.isEmpty() && !QDir(adetailerDir).exists()) {
         missingDirs << QString("adetailer_path: %1").arg(adetailerDir);
+    }
+    if (!upscalerDir.isEmpty() && !QDir(upscalerDir).exists()) {
+        missingDirs << QString("upscaler_path: %1").arg(upscalerDir);
     }
     if (!missingDirs.isEmpty()) {
         auto reply = QMessageBox::question(
@@ -251,6 +264,9 @@ void SettingsDialog::onSaveClicked() {
     if (!adetailerDir.isEmpty()) {
         newObj["adetailer_path"] = adetailerDir;
     }
+    if (!upscalerDir.isEmpty()) {
+        newObj["upscaler_path"] = upscalerDir;
+    }
 
     QSet<QString> seenKeys;
     for (int r = 0; r < extraTable_->rowCount(); ++r) {
@@ -267,7 +283,8 @@ void SettingsDialog::onSaveClicked() {
                                  QString("Row %1 has a value without a key.").arg(r + 1));
             return;
         }
-        if (key == "checkpoint_path" || key == "lora_path" || key == "adetailer_path") {
+        if (key == "checkpoint_path" || key == "lora_path" ||
+            key == "adetailer_path" || key == "upscaler_path") {
             QMessageBox::warning(this, "Reserved Key",
                                  QString("Please configure '%1' in the Directory Settings section above.").arg(key));
             return;

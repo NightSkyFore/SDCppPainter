@@ -289,6 +289,9 @@ void MainWindow::onSettingsClicked() {
         if (img2ImgView_ && img2ImgView_->adetailer()) {
             img2ImgView_->adetailer()->refreshDetectorModels();
         }
+        if (txt2ImgView_ && txt2ImgView_->hiresFix()) {
+            txt2ImgView_->hiresFix()->refreshUpscalerModels();
+        }
         statusBar()->showMessage("Settings updated in config.json.", 5000);
     }
 }

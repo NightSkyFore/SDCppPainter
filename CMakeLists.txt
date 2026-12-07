@@ -51,6 +51,7 @@ set(SOURCES
     src/ui/SettingsDialog.cpp
     src/ui/ControlNetWidget.cpp
     src/ui/ADetailerWidget.cpp
+    src/ui/HiresFixWidget.cpp
     src/ui/ImageGalleryWidget.cpp
 )
 
@@ -71,6 +72,7 @@ set(HEADERS
     src/ui/SettingsDialog.h
     src/ui/ControlNetWidget.h
     src/ui/ADetailerWidget.h
+    src/ui/HiresFixWidget.h
     src/ui/ImageGalleryWidget.h
 )
 

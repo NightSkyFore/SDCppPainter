@@ -199,6 +199,28 @@ void printGenerationParams(const SDGenerationParams& params, const QString& mode
                          slot.inpaint_padding);
         }
     }
+
+    if (params.hires.enabled) {
+        if (params.hires.target_width > 0 || params.hires.target_height > 0) {
+            std::fprintf(stdout, "Hires.fix       : %s (target: %dx%d, steps: %d, strength: %.2f)\n",
+                         params.hires.upscaler.toUtf8().constData(),
+                         params.hires.target_width,
+                         params.hires.target_height,
+                         params.hires.steps,
+                         params.hires.denoising_strength);
+        } else {
+            std::fprintf(stdout, "Hires.fix       : %s (scale: %.2fx, steps: %d, strength: %.2f)\n",
+                         params.hires.upscaler.toUtf8().constData(),
+                         params.hires.scale,
+                         params.hires.steps,
+                         params.hires.denoising_strength);
+        }
+        if (params.hires.upscaler == "Model") {
+            std::fprintf(stdout, "Hires Model     : %s (tile_size: %d)\n",
+                         params.hires.model_path.toUtf8().constData(),
+                         params.hires.upscale_tile_size);
+        }
+    }
     std::fprintf(stdout, "=============================================\n");
     std::fflush(stdout);
 }
@@ -491,6 +513,37 @@ SDGenerationResult SDBackend::generate(const SDGenerationParams& params,
         sd_opt_set_float(img_opt, "control_strength", params.controlnet.strength);
         if (!params.controlnet.control_type.isEmpty()) {
             sd_opt_set_string(img_opt, "control_type", params.controlnet.control_type.toUtf8().constData());
+        }
+    }
+
+    // Hires.fix
+    if (params.hires.enabled) {
+        const QString upscaler = params.hires.upscaler.trimmed().isEmpty() ? QString("Latent") : params.hires.upscaler.trimmed();
+        if (upscaler == "Model" && params.hires.model_path.trimmed().isEmpty()) {
+            result.error_message = "Hires.fix Model upscaler selected, but no upscaler model path was specified.";
+            return result;
+        }
+
+        sd_opt_set_bool(img_opt, "hires.enabled", true);
+        sd_opt_set_string(img_opt, "hires.upscaler", upscaler.toUtf8().constData());
+        sd_opt_set_int(img_opt, "hires.steps", params.hires.steps > 0 ? params.hires.steps : 0);
+        sd_opt_set_float(img_opt, "hires.denoising_strength", params.hires.denoising_strength);
+
+        if (params.hires.target_width > 0 || params.hires.target_height > 0) {
+            if (params.hires.target_width > 0) {
+                sd_opt_set_int(img_opt, "hires.target_width", params.hires.target_width);
+            }
+            if (params.hires.target_height > 0) {
+                sd_opt_set_int(img_opt, "hires.target_height", params.hires.target_height);
+            }
+        } else {
+            sd_opt_set_float(img_opt, "hires.scale", params.hires.scale > 0.0f ? params.hires.scale : 2.0f);
+        }
+
+        if (upscaler == "Model") {
+            sd_opt_set_string(img_opt, "hires.model_path", params.hires.model_path.trimmed().toUtf8().constData());
+            sd_opt_set_int(img_opt, "hires.upscale_tile_size",
+                           params.hires.upscale_tile_size > 0 ? params.hires.upscale_tile_size : 128);
         }
     }
 

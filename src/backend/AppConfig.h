@@ -29,9 +29,16 @@ public:
     static QString getAdetailerPath();
     static bool setAdetailerPath(const QString& path);
 
+    // Read / Write upscaler_path
+    static QString getUpscalerPath();
+    static bool setUpscalerPath(const QString& path);
+
     // Scan directory for checkpoint files (*.safetensors, *.gguf, *.ckpt, *.bin)
     static QStringList getCheckpointsInDirectory(const QString& dirPath);
 
     // Scan directory for ADetailer YOLOv8 detector files (*.safetensors)
     static QStringList getDetectorsInDirectory(const QString& dirPath);
+
+    // Scan directory for Upscaler files (*.safetensors, *.pth, *.bin, *.onnx)
+    static QStringList getUpscalersInDirectory(const QString& dirPath);
 };

@@ -92,6 +92,16 @@ bool AppConfig::setAdetailerPath(const QString& path) {
     return saveConfig(obj);
 }
 
+QString AppConfig::getUpscalerPath() {
+    return loadConfig().value("upscaler_path").toString();
+}
+
+bool AppConfig::setUpscalerPath(const QString& path) {
+    QJsonObject obj = loadConfig();
+    obj["upscaler_path"] = path;
+    return saveConfig(obj);
+}
+
 namespace {
 QStringList listFilteredFiles(const QString& dirPath, const QStringList& filters) {
     if (dirPath.isEmpty()) {
@@ -113,4 +123,8 @@ QStringList AppConfig::getCheckpointsInDirectory(const QString& dirPath) {
 
 QStringList AppConfig::getDetectorsInDirectory(const QString& dirPath) {
     return listFilteredFiles(dirPath, {"*.safetensors"});
+}
+
+QStringList AppConfig::getUpscalersInDirectory(const QString& dirPath) {
+    return listFilteredFiles(dirPath, {"*.safetensors", "*.pth", "*.bin", "*.onnx"});
 }

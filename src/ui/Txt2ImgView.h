@@ -5,6 +5,7 @@
 #include "LoraWidget.h"
 #include "ControlNetWidget.h"
 #include "ADetailerWidget.h"
+#include "HiresFixWidget.h"
 #include "ImageGalleryWidget.h"
 #include <QWidget>
 #include <QPlainTextEdit>
@@ -28,6 +29,7 @@ public:
     LoraWidget* lora() const { return loraWidget_; }
     ControlNetWidget* controlNet() const { return controlNetWidget_; }
     ADetailerWidget* adetailer() const { return aDetailerWidget_; }
+    HiresFixWidget* hiresFix() const { return hiresFixWidget_; }
 
 signals:
     void generateRequested(const SDGenerationParams& params);
@@ -72,6 +74,7 @@ private:
     LoraWidget* loraWidget_ = nullptr;
     ControlNetWidget* controlNetWidget_ = nullptr;
     ADetailerWidget* aDetailerWidget_ = nullptr;
+    HiresFixWidget* hiresFixWidget_ = nullptr;
 
     // Right controls
     QPushButton* generateBtn_ = nullptr;

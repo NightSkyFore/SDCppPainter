@@ -18,6 +18,7 @@ private slots:
     void onBrowseCheckpointDir();
     void onBrowseLoraDir();
     void onBrowseAdetailerDir();
+    void onBrowseUpscalerDir();
     void onAddEntryClicked();
     void onRemoveEntryClicked();
     void onReloadClicked();
@@ -35,6 +36,8 @@ private:
     QPushButton* browseLoraBtn_ = nullptr;
     QLineEdit* adetailerPathEdit_ = nullptr;
     QPushButton* browseAdetailerBtn_ = nullptr;
+    QLineEdit* upscalerPathEdit_ = nullptr;
+    QPushButton* browseUpscalerBtn_ = nullptr;
 
     QTableWidget* extraTable_ = nullptr;
     QPushButton* addEntryBtn_ = nullptr;

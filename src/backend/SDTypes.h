@@ -68,6 +68,18 @@ struct SDADetailerConfig {
     std::vector<SDADetailerSlotConfig> config_slots;
 };
 
+struct SDHiresConfig {
+    bool enabled = false;
+    QString upscaler = "Latent"; // Latent, Latent (antialiased), Latent (bicubic), etc., Lanczos, Nearest, Model
+    QString model_path;          // Required when upscaler == "Model"
+    int upscale_tile_size = 128;
+    int steps = 0;               // 0 = inherit base steps
+    float denoising_strength = 0.7f;
+    float scale = 2.0f;
+    int target_width = 0;        // 0 = compute from base width * scale
+    int target_height = 0;       // 0 = compute from base height * scale
+};
+
 struct SDModelConfig {
     QString model_path;
     QString vae_path;
@@ -100,6 +112,7 @@ struct SDGenerationParams {
     std::vector<SDLoraConfig> loras;
     SDControlNetConfig controlnet;
     SDADetailerConfig adetailer;
+    SDHiresConfig hires;
 };
 
 struct SDGenerationResult {

@@ -172,6 +172,22 @@ void Txt2ImgView::setupUi() {
 
     leftLayout->addWidget(settingsBox);
 
+    // Hires. fix Section
+    auto* hiresBox = new QGroupBox("Hires. fix", leftContainer);
+    auto* hiresBoxLayout = new QVBoxLayout(hiresBox);
+    hiresFixWidget_ = new HiresFixWidget(hiresBox);
+    hiresFixWidget_->setBaseDimensions(widthSpin_->value(), heightSpin_->value());
+    hiresBoxLayout->addWidget(hiresFixWidget_);
+    leftLayout->addWidget(hiresBox);
+
+    auto syncHiresBaseDims = [this]() {
+        if (hiresFixWidget_) {
+            hiresFixWidget_->setBaseDimensions(widthSpin_->value(), heightSpin_->value());
+        }
+    };
+    connect(widthSpin_, QOverload<int>::of(&QSpinBox::valueChanged), this, syncHiresBaseDims);
+    connect(heightSpin_, QOverload<int>::of(&QSpinBox::valueChanged), this, syncHiresBaseDims);
+
     // LoRA Section
     auto* loraBox = new QGroupBox("Integrated LoRA", leftContainer);
     auto* loraBoxLayout = new QVBoxLayout(loraBox);
@@ -282,6 +298,7 @@ void Txt2ImgView::onGenerateClicked() {
     params.loras = loraWidget_->getLoras();
     params.controlnet = controlNetWidget_->getConfig();
     params.adetailer = aDetailerWidget_->getConfig();
+    params.hires = hiresFixWidget_->getConfig();
 
     generateBtn_->setEnabled(false);
     cancelBtn_->setEnabled(true);
